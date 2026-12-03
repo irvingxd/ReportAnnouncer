@@ -310,6 +310,7 @@ function ns.ImportList(list)
         return false, "You already have " .. MAX_LISTS .. " imported lists. Delete one first."
     end
     imports[#imports + 1] = { source = list.source, t = time(), entries = list.entries }
+    if ns.AchEvent then pcall(ns.AchEvent, "import") end
     return true, "added"
 end
 
@@ -394,6 +395,7 @@ function ns.ShowExport()
     dialog = dialog or CreateDialog()
     local d = dialog
     d.mode = "export"
+    if ns.AchEvent then pcall(ns.AchEvent, "export") end
     d.title:SetText("Share my list")
     d.info:SetText("Copy this text (Ctrl+A, then Ctrl+C) and send it to someone. They paste it into Import.")
     d.check:Show(); d.checkLabel:Show()

@@ -12,6 +12,7 @@ local TABS = {
     { key = "imported", label = "Imported Lists", icon = "Interface\\Icons\\INV_Letter_02" },
     { key = "messages", label = "Messages", icon = "Interface\\Icons\\INV_Scroll_03" },
     { key = "stats", label = "Statistics", icon = "Interface\\Icons\\INV_Misc_Book_09" },
+    { key = "achievements", label = "Achievements", icon = "Interface\\Icons\\INV_Misc_Coin_01" },
     { key = "options", label = "Options", icon = "Interface\\Icons\\INV_Misc_Gear_01" },
 }
 
@@ -353,6 +354,8 @@ function ns.RefreshHistory()
         RefreshStats()
     elseif tab == "messages" then
         if ns.RefreshMessages then ns.RefreshMessages() end
+    elseif tab == "achievements" then
+        if ns.RefreshAchievements then ns.RefreshAchievements() end
     elseif tab == "options" then
         if ns.RefreshOptions then ns.RefreshOptions() end
     end
@@ -468,6 +471,12 @@ local function CreateWindow()
     messages:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -22, 52)
     if ns.BuildMessages then ns.BuildMessages(messages) end
     f.pages.messages = messages
+
+    local achievements = CreateFrame("Frame", nil, f)
+    achievements:SetPoint("TOPLEFT", f, "TOPLEFT", CONTENT_X, -50)
+    achievements:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -22, 52)
+    if ns.BuildAchievements then ns.BuildAchievements(achievements) end
+    f.pages.achievements = achievements
 
     -- bottom bar
     f.clear = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")

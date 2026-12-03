@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0
+
+The big one.
+
+- **Achievements:** 40 of them on a new Achievements tab, with popups. Most unlock from the reports you already made, dated when they happened. Optional guild chat brag (off by default)
+- **Group finder:** players you reported are marked in the list and its tooltip, with a warning if you apply to their group
+- **New presets:** Caveman, Discord Mod and Sigma
+- **Chaos mode:** every message uses a random preset (Messages tab or `/reportannouncer chaos`)
+- **What's New** popup after updates (`/reportannouncer new` to open it again)
+
 ## 2.2.0
 
 Message update

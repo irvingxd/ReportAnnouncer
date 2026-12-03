@@ -14,3 +14,6 @@ Comm.lua
 Messages.lua
 History.lua
 Options.lua
+LFG.lua
+Achievements.lua
+WhatsNew.lua
