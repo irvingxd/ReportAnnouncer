@@ -403,6 +403,7 @@ local function NoticeSearch()
     local text = table.concat(parts, ", ")
     if text ~= "" and text ~= lastNotice then
         ns.Print("|cffff5555in the group finder:|r " .. text)
+        if ns.AchEvent then pcall(ns.AchEvent, "lfgwarn") end
     end
     lastNotice = text
 end
@@ -416,6 +417,7 @@ local function OnApply(resultID)
     local text = "You applied to a group with " .. table.concat(who, ", ") .. ", who you reported."
     ns.Print("|cffff5555" .. text .. "|r You can cancel the application in the group finder.")
     if UIErrorsFrame then UIErrorsFrame:AddMessage(text, 1, 0.3, 0.3) end
+    if ns.AchEvent then pcall(ns.AchEvent, "lfgwarn") end
 end
 
 ---------------------------------------------------------------------------

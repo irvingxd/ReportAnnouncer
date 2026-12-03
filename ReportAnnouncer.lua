@@ -4,6 +4,7 @@
 -- commands are in the README and the slash handler at the bottom.
 
 local ADDON, ns = ...
+ns.WHATS_NEW_ID = 1 -- bump when the What's New popup has new content
 local MAX_LEN = 250
 local MAX_HISTORY = 500
 
@@ -54,6 +55,45 @@ ns.MESSAGE_PRESETS = {
         callout = {
             "Chat, {name} is in the group and I reported them before for {category}[ ({reason})]. Vibes are cooked.[ Details: {details}]",
             "Not {name} in my party... I reported them for {category}[, the reason: {reason}]. Lowkey sus, stay woke.[ Details: {details}]",
+        },
+    },
+    {
+        key = "caveman", label = "Caveman",
+        report = {
+            "{name} BAD. {name} DO {category}. ME REPORT. UGH.[ {reason} NOT GOOD.][ ME SAY: {details}]",
+            "ME PRESS BUTTON. {name} GET REPORT FOR {category}[ ({reason})]. FIRE GOOD. {name} NOT.[ ME SAY: {details}]",
+            "UGH! {name} MAKE {category}. ME BONK REPORT ROCK.[ WHY? {reason}.][ CAVE WALL SAY: {details}]",
+            "{name} NO FRIEND. {category}[, {reason}]. ME TELL BIG SKY CHIEF. UGH.[ ME SAY: {details}]",
+        },
+        callout = {
+            "UGH. {name} HERE. ME REMEMBER. {category}[ ({reason})]. ME WATCH.[ ME SAY: {details}]",
+            "OOGA. {name} IN TRIBE. ME REPORT BEFORE FOR {category}[ ({reason})]. NO SHARE MAMMOTH.[ ME SAY: {details}]",
+        },
+    },
+    {
+        key = "discordmod", label = "Discord Mod",
+        report = {
+            "{name} has been reported for {category}.[ Rule 7: no {reason}.] Read #rules next time.[ Mod note: {details}]",
+            "*adjusts fedora* {name}, your {category}[ ({reason})] has been noted. I am the law here.[ Mod note: {details}]",
+            "{name} has received a warning for {category}.[ Reason: {reason}.] 3 warnings = ban.[ Logged: {details}]",
+            "Pinging @everyone: {name} reported for {category}[ ({reason})]. This is why we can't have nice things.[ Mod note: {details}]",
+        },
+        callout = {
+            "{rt8} {name} detected. Prior {category} report on file[ ({reason})]. Mods are watching.[ Mod note: {details}]",
+            "Hey {name}, welcome back. Your {category} report[ ({reason})] is still pinned. Behave.[ Mod note: {details}]",
+        },
+    },
+    {
+        key = "sigma", label = "Sigma",
+        report = {
+            "4AM. Cold shower. Reported {name} for {category}.[ {reason} is for betas.] Stay hard.[ Journal: {details}]",
+            "While you slept, {name} got reported for {category}[ ({reason})]. Discipline > motivation.[ Journal: {details}]",
+            "Day 1 of reporting {name} for {category} until they hit the grind.[ {reason}? Weak mindset.][ Journal: {details}]",
+            "{name} chose {category}[ ({reason})]. I chose the report button. We are not the same.[ Journal: {details}]",
+        },
+        callout = {
+            "{name} joined. Weak energy. I reported them for {category}[ ({reason})]. Locked in.[ Journal: {details}]",
+            "Grindset check: {name} is here. Reported them for {category}[ ({reason})]. Eyes on the prize.[ Journal: {details}]",
         },
     },
 }
@@ -159,6 +199,9 @@ end
 local function InitDB()
     ReportAnnouncerDB = ReportAnnouncerDB or {}
     local db = ReportAnnouncerDB
+    -- brand-new installs (no settings yet) skip the What's New popup
+    if db.whatsNew == nil then db.whatsNew = db.announce and 0 or ns.WHATS_NEW_ID end
+    db.chaos = db.chaos or {}
     db.history = db.history or {}
     db.peers = db.peers or {}
     db.imports = db.imports or {} -- lists from other people
@@ -183,9 +226,50 @@ local function InitDB()
 end
 ns.InitDB = InitDB
 
--- picks a random saved message ("report" or "callout") and fills it in
+-- chaos mode: a random preset (not Default), never the same one twice in a row
+local lastChaos = {}
+local function ChaosLine(kind)
+    local pool = {}
+    for _, p in ipairs(ns.MESSAGE_PRESETS) do
+        if p.key ~= "default" and p.key ~= lastChaos[kind] then pool[#pool + 1] = p end
+    end
+    if #pool == 0 then return end
+    local p = pool[math.random(#pool)]
+    lastChaos[kind] = p.key
+    local lines = (kind == "callout") and p.callout or p.report
+    return lines[math.random(#lines)], p.key
+end
+
+-- which preset a message text came from (nil for your own text)
+local presetOf
+function ns.PresetKeyOf(text)
+    if not presetOf then
+        presetOf = {}
+        for _, p in ipairs(ns.MESSAGE_PRESETS) do
+            for _, t in ipairs(p.report) do presetOf[t] = p.key end
+            for _, t in ipairs(p.callout) do presetOf[t] = p.key end
+        end
+    end
+    return presetOf[text]
+end
+
+function ns.IsChaos(kind)
+    local c = InitDB().chaos
+    return c[(kind == "callout") and "callout" or "report"] and true or false
+end
+
+function ns.SetChaos(kind, on)
+    InitDB().chaos[(kind == "callout") and "callout" or "report"] = on and true or nil
+end
+
+-- picks a random saved message ("report" or "callout") and fills it in.
+-- also returns the preset it came from (or nil) and whether chaos picked it
 function ns.RenderMessage(kind, vars)
     local db = InitDB()
+    if ns.IsChaos(kind) then
+        local line, key = ChaosLine(kind)
+        if line then return ns.RenderTemplate(line, vars), key, true end
+    end
     local list = (kind == "callout") and db.calloutMessages or db.messages
     local valid = {}
     for _, text in ipairs(list) do
@@ -194,7 +278,8 @@ function ns.RenderMessage(kind, vars)
     if #valid == 0 then
         valid[1] = (kind == "callout") and ns.DEFAULT_CALLOUTS[1] or ns.DEFAULT_MESSAGE
     end
-    return ns.RenderTemplate(ns.CompileMessage(valid[math.random(#valid)]), vars)
+    local text = valid[math.random(#valid)]
+    return ns.RenderTemplate(ns.CompileMessage(text), vars), ns.PresetKeyOf(text), false
 end
 
 -- is announcing on in this channel? (instance chat follows party)
@@ -416,7 +501,7 @@ local function Announce()
     end
     if not ChannelAllowed(channel) then return end
 
-    local msg = ns.RenderMessage("report", {
+    local msg, presetKey, fromChaos = ns.RenderMessage("report", {
         name = name,
         category = category or "",
         reasons = table.concat(reasons, ", "),
@@ -428,6 +513,8 @@ local function Announce()
     local ok, err = pcall(Send, msg, channel)
     if not ok then
         Print("couldn't send to chat (" .. tostring(err) .. "): " .. msg)
+    elseif ns.AchEvent then
+        pcall(ns.AchEvent, "announce", presetKey, fromChaos)
     end
 end
 
@@ -567,7 +654,11 @@ local function CheckGroup(verbose)
                     ns.LearnGuid(reports, guid)
                     local shownName = reports[1].name or name
                     local ok, err = pcall(Send, BuildCallout(shownName, reports[1], channel), channel)
-                    if not ok then Print("couldn't send callout (" .. tostring(err) .. ")") end
+                    if not ok then
+                        Print("couldn't send callout (" .. tostring(err) .. ")")
+                    elseif ns.AchEvent then
+                        pcall(ns.AchEvent, "callout")
+                    end
                 end
             end
         else
@@ -643,6 +734,16 @@ SlashCmdList["REPORTANNOUNCER"] = function(arg)
         if ns.ShowImport then ns.ShowImport() end
     elseif arg == "check" then
         ns.CheckGroupNow()
+    elseif arg == "achievements" or arg == "ach" then
+        if ns.ShowTab then ns.ShowTab("achievements") end
+    elseif arg == "ach test" then
+        if ns.AchTestToast then ns.AchTestToast() end
+    elseif arg == "new" or arg == "whatsnew" then
+        if ns.ShowWhatsNew then ns.ShowWhatsNew() end
+    elseif arg == "chaos" then
+        ns.SetChaos("report", not ns.IsChaos("report"))
+        Print("chaos mode " .. (ns.IsChaos("report") and "on: every report uses a random preset." or "off."))
+        if ns.RefreshMessages then ns.RefreshMessages() end
     elseif arg == "lfg" then
         if ns.LFGDebug then ns.LFGDebug() end
     elseif arg:match("^hello") then

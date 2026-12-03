@@ -9,6 +9,8 @@ function ns.RefreshOptions()
     if checks.callout then checks.callout:SetChecked(db.callout) end
     if checks.share then checks.share:SetChecked(db.shareCount) end
     if checks.lfg then checks.lfg:SetChecked(db.lfg ~= false) end
+    if checks.achPopup then checks.achPopup:SetChecked(db.achPopups ~= false) end
+    if checks.achGuild then checks.achGuild:SetChecked(db.achGuild and true or false) end
     for key, cb in pairs(checks.chan or {}) do cb:SetChecked(db.announce[key]) end
     for key, b in pairs(checks.theme or {}) do b:SetEnabled(key ~= ns.GetThemeKey()) end
 end
@@ -102,9 +104,36 @@ function ns.BuildOptions(page)
     lfgLabel:SetPoint("LEFT", checks.lfg, "RIGHT", 2, 0)
     lfgLabel:SetText("Mark reported players in the group finder")
 
+    checks.achPopup = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+    checks.achPopup:SetSize(24, 24)
+    checks.achPopup:SetPoint("TOPLEFT", 0, -138)
+    checks.achPopup:SetScript("OnClick", function(self)
+        ns.InitDB().achPopups = self:GetChecked() and true or false
+    end)
+    local achPopupLabel = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    achPopupLabel:SetPoint("LEFT", checks.achPopup, "RIGHT", 2, 0)
+    achPopupLabel:SetText("Achievement popups")
+
+    checks.achGuild = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+    checks.achGuild:SetSize(24, 24)
+    checks.achGuild:SetPoint("LEFT", achPopupLabel, "RIGHT", 16, 0)
+    checks.achGuild:SetScript("OnClick", function(self)
+        ns.InitDB().achGuild = self:GetChecked() and true or false
+    end)
+    checks.achGuild:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Brag in guild chat")
+        GameTooltip:AddLine("Posts a line in guild chat when you earn an achievement. Achievements unlocked from your old history are never posted. Off by default.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    checks.achGuild:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local achGuildLabel = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    achGuildLabel:SetPoint("LEFT", checks.achGuild, "RIGHT", 2, 0)
+    achGuildLabel:SetText("Post them in guild chat")
+
     -- theme
     local themeLabel = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    themeLabel:SetPoint("TOPLEFT", 4, -154)
+    themeLabel:SetPoint("TOPLEFT", 4, -180)
     themeLabel:SetText("Theme:")
     checks.theme = {}
     local prevBtn

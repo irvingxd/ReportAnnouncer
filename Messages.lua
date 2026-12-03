@@ -58,13 +58,20 @@ function ns.BuildMessages(page)
     local presetLabel = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     presetLabel:SetPoint("TOPLEFT", 4, -102)
     presetLabel:SetText("Presets:")
-    local prevPreset
-    for _, preset in ipairs(ns.MESSAGE_PRESETS) do
+    -- 4 buttons per row; the message list below moves down for each extra row
+    local PRESETS_PER_ROW = 4
+    local presetRows = math.ceil((#ns.MESSAGE_PRESETS + 1) / PRESETS_PER_ROW) -- +1 for Chaos
+    local function PresetSlot(b, i)
+        local col, row = (i - 1) % PRESETS_PER_ROW, math.floor((i - 1) / PRESETS_PER_ROW)
+        b:SetPoint("TOPLEFT", 56 + col * 100, -98 - row * 24)
+    end
+    for i, preset in ipairs(ns.MESSAGE_PRESETS) do
         local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
         b:SetSize(96, 20)
-        if prevPreset then b:SetPoint("LEFT", prevPreset, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 60, -98) end
+        PresetSlot(b, i)
         b:SetText(preset.label)
         b:SetScript("OnClick", function()
+            ns.SetChaos(msgState.kind, false)
             local list = Cur()
             local source = msgState.kind == "callout" and preset.callout or preset.report
             wipe(list)
@@ -78,11 +85,28 @@ function ns.BuildMessages(page)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        prevPreset = b
     end
 
+    -- Chaos: a toggle, not a preset. your own messages are kept, just paused
+    local chaos = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    chaos:SetSize(96, 20)
+    PresetSlot(chaos, #ns.MESSAGE_PRESETS + 1)
+    chaos:SetScript("OnClick", function()
+        local on = not ns.IsChaos(msgState.kind)
+        ns.SetChaos(msgState.kind, on)
+        ns.Print("chaos mode " .. (on and "on: every message uses a random preset." or "off: back to your own messages."))
+        ns.RefreshMessages()
+    end)
+    chaos:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Chaos mode")
+        GameTooltip:AddLine("Every message comes from a random preset (OwO, Caveman, Sigma...), never the same one twice in a row. Your own messages are kept and come back when you turn it off.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    chaos:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     local scroll = CreateFrame("ScrollFrame", "ReportAnnouncerScrollmessages", page, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 0, -124)
+    scroll:SetPoint("TOPLEFT", 0, -124 - (presetRows - 1) * 24)
     scroll:SetPoint("BOTTOMRIGHT", -24, 34)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(456, 1)
@@ -184,6 +208,7 @@ function ns.BuildMessages(page)
     reset:SetPoint("LEFT", add, "RIGHT", 8, 0)
     reset:SetText("Reset to default")
     reset:SetScript("OnClick", function()
+        ns.SetChaos(msgState.kind, false)
         local list = Cur()
         wipe(list)
         for _, text in ipairs(Defaults()) do list[#list + 1] = text end
@@ -214,7 +239,10 @@ function ns.BuildMessages(page)
         for i = #list + 1, #rows do rows[i]:Hide(); rows[i].index = nil end
         content:SetHeight(math.max(1, #list * VROW_H))
         add:SetEnabled(#list < MAX_VARIANTS)
-        hint:SetText(#list .. " / " .. MAX_VARIANTS)
+        local chaosOn = ns.IsChaos(msgState.kind)
+        chaos:SetText(chaosOn and "Chaos: ON" or "Chaos")
+        scroll:SetAlpha(chaosOn and 0.4 or 1)
+        hint:SetText(chaosOn and "|cffff8800Chaos on, list paused|r" or (#list .. " / " .. MAX_VARIANTS))
         ns.ApplyTheme()
     end
 
